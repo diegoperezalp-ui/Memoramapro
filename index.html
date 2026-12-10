@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fff3f7">
+  <meta name="description" content="Un memorama familiar, alegre y fácil de jugar para niñas y niños pequeños.">
+  <title>Mi gran familia · Memorama</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <div class="page-glow glow-one" aria-hidden="true"></div>
+  <div class="page-glow glow-two" aria-hidden="true"></div>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="#inicio" aria-label="Mi gran familia, inicio">
+        <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 48 48"><path d="M24 5 29 17l13 1-10 8 3 13-11-7-11 7 3-13-10-8 13-1z" fill="currentColor"/><circle cx="24" cy="23" r="4" fill="#fff"/></svg></span>
+        <span class="brand-copy"><strong>Mi gran familia</strong><small>MEMORAMA PARA JUGAR Y SONREÍR</small></span>
+      </a>
+      <div class="topbar-actions">
+        <span class="calm-pill"><span class="calm-dot"></span> Aquí jugamos sin prisa</span>
+        <button class="sound-button" id="soundToggle" type="button" aria-pressed="false" title="Activar sonidos">
+          <span class="sound-icon" aria-hidden="true">♪</span><span id="soundLabel">Sonido apagado</span>
+        </button>
+      </div>
+    </header>
+
+    <main id="inicio">
+      <section class="welcome" aria-labelledby="welcomeTitle">
+        <div class="welcome-copy">
+          <div class="welcome-tag"><span aria-hidden="true">✦</span> ¡Hola, explorador!</div>
+          <h1 id="welcomeTitle">¿Quién se esconde<br><em>en mi familia?</em></h1>
+          <p>Voltea las tarjetas, encuentra a cada persona y celebra cada pareja. ¡Tú puedes!</p>
+          <div class="welcome-perks"><span><b>♡</b> Para jugar en familia</span><span><b>☼</b> Sin reloj ni presión</span></div>
+        </div>
+        <div class="family-garden" aria-label="Ilustración de mamá, papá, hermana, abuelo y abuela">
+          <div class="garden-sun" aria-hidden="true">☀</div>
+          <div class="garden-cloud cloud-a" aria-hidden="true"></div><div class="garden-cloud cloud-b" aria-hidden="true"></div>
+          <div class="garden-portraits" id="familyPeek"></div>
+          <div class="garden-ribbon"><span>¡Mi equipo favorito!</span><span aria-hidden="true">♥</span></div>
+          <span class="garden-sparkle sparkle-a" aria-hidden="true">✦</span><span class="garden-sparkle sparkle-b" aria-hidden="true">✧</span>
+        </div>
+      </section>
+
+      <section class="game-panel" aria-labelledby="gameTitle">
+        <div class="game-heading">
+          <div><span class="eyebrow">ELIGE Y ENCUENTRA</span><h2 id="gameTitle">¡A buscar parejas!</h2><p class="game-subtitle">Toca dos tarjetas para ver si son iguales.</p></div>
+          <button class="restart-button" id="restartButton" type="button"><span aria-hidden="true">↻</span> Empezar de nuevo</button>
+        </div>
+
+        <div class="game-toolbar">
+          <div class="level-picker" role="group" aria-label="Elige cuántas parejas jugar">
+            <button class="level-button" type="button" data-level="mini" aria-pressed="false"><span class="level-emoji" aria-hidden="true">🌷</span><span><strong>Poquitas</strong><small>3 parejas</small></span></button>
+            <button class="level-button active" type="button" data-level="family" aria-pressed="true"><span class="level-emoji" aria-hidden="true">🌈</span><span><strong>Toda mi familia</strong><small>5 parejas</small></span></button>
+          </div>
+          <div class="game-stats" aria-label="Marcador">
+            <div class="stat-pill stat-moves"><span class="stat-icon" aria-hidden="true">👆</span><span><small>Intentos</small><strong id="movesValue">0</strong></span></div>
+            <div class="stat-pill stat-pairs"><span class="stat-icon" aria-hidden="true">💖</span><span><small>Parejas</small><strong><span id="pairsValue">0</span><i> / </i><span id="pairsTotal">5</span></strong></span></div>
+            <button class="stat-pill stat-hint" id="hintButton" type="button" title="Mira una tarjeta por un momento"><span class="stat-icon" aria-hidden="true">💡</span><span><small>Ayuditas</small><strong id="hintsValue">3</strong></span></button>
+          </div>
+        </div>
+
+        <div class="board-wrap">
+          <div class="board" id="board" role="group" aria-label="Tarjetas del memorama"></div>
+          <div class="live-message" id="liveMessage" role="status" aria-live="polite">¡Elige una tarjeta para empezar!</div>
+        </div>
+
+        <div class="game-footer"><span class="footer-star" aria-hidden="true">✦</span><span>¡Cada intento te ayuda a recordar mejor!</span><span class="footer-star" aria-hidden="true">✦</span></div>
+      </section>
+
+      <section class="how-to" aria-labelledby="howTitle">
+        <div class="how-heading"><span class="eyebrow">¡ES MUY FÁCIL!</span><h2 id="howTitle">¿Cómo se juega?</h2></div>
+        <div class="how-steps">
+          <article class="how-step"><span class="step-number step-pink">1</span><div><strong>Toca una tarjeta</strong><p>¡Mira quién aparece!</p></div><span class="step-art" aria-hidden="true">👀</span></article>
+          <article class="how-step"><span class="step-number step-purple">2</span><div><strong>Busca a su pareja</strong><p>¿Recuerdas dónde está?</p></div><span class="step-art" aria-hidden="true">🧠</span></article>
+          <article class="how-step"><span class="step-number step-blue">3</span><div><strong>¡Celebra el encuentro!</strong><p>Una pareja más para ti.</p></div><span class="step-art" aria-hidden="true">🎉</span></article>
+        </div>
+      </section>
+
+      <footer class="page-footer"><span>Hecho con cariño para jugar juntos</span><span aria-hidden="true">♡</span><span>Mi gran familia · Memorama</span></footer>
+    </main>
+  </div>
+
+  <dialog class="win-dialog" id="winDialog" aria-labelledby="winTitle">
+    <div class="win-sparkles" aria-hidden="true"><span>✦</span><span>✧</span><span>★</span><span>✦</span><span>✧</span></div>
+    <div class="win-heart" aria-hidden="true">💖</div>
+    <span class="eyebrow">¡LO LOGRASTE!</span>
+    <h2 id="winTitle">¡Encontraste a todos!</h2>
+    <p>Tu memoria es maravillosa. ¡Tu familia está muy orgullosa de ti!</p>
+    <div class="win-score"><span><small>Intentos</small><strong id="finalMoves">0</strong></span><span><small>Parejas</small><strong id="finalPairs">5</strong></span></div>
+    <button class="button button-primary" id="playAgainButton" type="button">¡Jugar otra vez! <span aria-hidden="true">↻</span></button>
+    <button class="dialog-close" id="closeWinButton" type="button">Volver a ver el tablero</button>
+  </dialog>
+</body>
+</html>
+
