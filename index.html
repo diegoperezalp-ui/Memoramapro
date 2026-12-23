@@ -38,7 +38,11 @@
         <button id="add" class="primary"><svg class="icon"><use href="#i-plus"/></svg> Nuevo cliente</button>
       </section>
       <section class="stats" id="stats" aria-label="Resumen y filtros rápidos"></section>
-      <section class="panel">
+      <section class="queues" aria-label="Pendientes por responsable">
+        <button id="queuecash" class="queue" type="button" aria-pressed="false"><span class="queueicon"><svg class="icon"><use href="#i-clock"/></svg></span><span class="queuetext"><strong>Pendientes del contador</strong><small>Pagos en efectivo</small></span><b id="countcash">0</b></button>
+        <button id="queuetransfer" class="queue" type="button" aria-pressed="false"><span class="queueicon"><svg class="icon"><use href="#i-transfer"/></svg></span><span class="queuetext"><strong>Pendientes del despacho</strong><small>Pagos por transferencia</small></span><b id="counttransfer">0</b></button>
+      </section>
+      <section class="panel" id="listpanel">
         <div class="panelhead">
           <div><div class="eyebrow">LISTADO</div><h2 id="listtitle">Clientes</h2><p id="count" class="count"></p></div>
           <div class="paneltools">
@@ -54,6 +58,11 @@
           <label><span>Estado</span><select id="status"><option value="">Todos</option><option>Pagado</option><option>Pendiente</option><option>Sin revisar</option></select></label>
           <label><span>Forma de pago</span><select id="channel"><option value="">Todas</option><option value="transferencia">Transferencia</option><option value="efectivo">Efectivo</option></select></label>
           <button id="clear" class="quiet" type="button">Limpiar filtros</button>
+        </div>
+        <div class="exportbar">
+          <div class="exportintro"><strong>Compartir lista filtrada</strong><small>Se incluyen todos los resultados, aunque estén en otra página.</small></div>
+          <label>Contenido<select id="exportdetail"><option value="names">Solo nombres</option><option value="full">Datos completos</option></select></label>
+          <div class="exportbuttons"><button id="pdf" class="quiet" type="button">PDF</button><button id="xlsx" class="quiet" type="button">Excel</button><button id="copylist" class="quiet" type="button">Copiar nombres</button></div>
         </div>
         <div id="notice"></div>
         <p class="paidlegend"><span></span> Verde = Pagado</p>
@@ -79,6 +88,7 @@
       <div class="actions"><button type="button" id="delete" class="danger">Eliminar</button><div><button type="button" id="cancel" class="quiet">Cancelar</button><button class="primary" type="submit">Guardar cambios</button></div></div>
     </form>
   </dialog>
+  <dialog id="copydialog"><div class="copybody"><h2>Copiar nombres</h2><p>Selecciona el texto y cópialo para compartirlo.</p><textarea id="copytext" readonly aria-label="Lista de nombres"></textarea><button id="closecopy" class="quiet" type="button">Cerrar</button></div></dialog>
   <div id="toast" role="status" aria-live="polite" hidden></div>
   <script type="module" src="/app.js"></script>
 </body>

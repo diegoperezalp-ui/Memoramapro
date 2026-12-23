@@ -1,7 +1,7 @@
+import { filterClients, groupClients } from './filters.js';
 const $ = id => document.getElementById(id);
 const labels = { transferencia: 'Transferencia', efectivo: 'Efectivo' };
 const statuses = ['Sin revisar', 'Pendiente', 'Pagado'];
-const normalize = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const el = (tag, text, cls) => {
   const node = document.createElement(tag);
   if (text !== undefined) node.textContent = text;
@@ -15,7 +15,7 @@ function icon(name) {
   use.setAttribute('href', '#i-' + name); svg.append(use); return svg;
 }
 let data = { sections: [], clients: [] }, active = 'sheet-1', editing = null, fieldInputs = {};
-let view, page = 0, loading = false, writing = false, generation = 0;
+let view, page = 0, loading = false, writing = false, generation = 0, exporting = false;
 let toastTimer;
 const pageSize = 24, expanded = new Set(), narrow = matchMedia('(max-width: 760px)');
 let preferred;
@@ -25,6 +25,7 @@ narrow.addEventListener('change', () => {
   if (!preferred) { view = narrow.matches ? 'cards' : 'sheet'; page = 0; render(); }
 });
 const current = () => data.clients.filter(c => active === 'all' || c.section === active);
+const scopeFromUI = () => ({ section: active, status: $('status').value, channel: $('channel').value, query: $('search').value });
 const sectionFor = id => data.sections.find(s => s.id === id);
 function message(text, error = false) {
   $('notice').textContent = text;
@@ -39,7 +40,17 @@ function connection(state, text) {
   $('connectiontext').textContent = state === 'online' && narrow.matches ? 'En línea' : text;
 }
 function selectSection(id) {
+  if (isQueue()) for (const key of ['status','channel','search']) $(key).value = '';
   active = id; page = 0; expanded.clear(); message(''); render();
+}
+function isQueue(channel = null) {
+  const s = scopeFromUI();
+  return s.section === 'all' && s.status === 'Pendiente' && !s.query && ['efectivo','transferencia'].includes(s.channel) && (!channel || channel === s.channel);
+}
+function selectQueue(channel) {
+  active = 'all'; $('status').value = 'Pendiente'; $('channel').value = channel; $('search').value = '';
+  view = 'cards'; page = 0; expanded.clear(); message(''); render();
+  $('listpanel').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
 }
 async function request(action) {
   const res = await fetch('/api/clients', action ? {
@@ -212,6 +223,10 @@ function render() {
     const option = el('option', s.title + ' · ' + count); option.value = s.id; select.append(option);
   }
   select.value = active;
+  for (const [channel, button, counter] of [['efectivo','queuecash','countcash'], ['transferencia','queuetransfer','counttransfer']]) {
+    $(counter).textContent = data.clients.filter(c => c.status === 'Pendiente' && c.channel === channel).length;
+    $(button).setAttribute('aria-pressed', String(isQueue(channel)));
+  }
   const list = current(), stats = $('stats'); stats.replaceChildren();
   const metrics = [
     [list.length, 'Registros', 'grid', '', ''],
@@ -229,9 +244,8 @@ function render() {
     stats.append(b);
   }
   $('listtitle').textContent = sectionFor(active)?.title || 'Todos los clientes';
-  const query = normalize($('search').value), status = $('status').value, channel = $('channel').value;
-  const filtered = list.filter(c => (!status || c.status === status) && (!channel || c.channel === channel) &&
-    (!query || normalize([c.name, ...Object.values(c.fields || {})].join(' ')).includes(query)));
+  const filtered = filterClients(data, scopeFromUI());
+  for (const id of ['pdf','xlsx','copylist']) $(id).disabled = !filtered.length || exporting;
   $('count').textContent = filtered.length + ' de ' + list.length + ' registros';
   $('viewcards').classList.toggle('selected', view === 'cards');
   $('viewsheet').classList.toggle('selected', view === 'sheet');
@@ -299,6 +313,38 @@ function setView(next) {
 }
 $('viewcards').onclick = () => setView('cards');
 $('viewsheet').onclick = () => setView('sheet');
+$('queuecash').onclick = () => selectQueue('efectivo');
+$('queuetransfer').onclick = () => selectQueue('transferencia');
+async function downloadList(format) {
+  if (exporting || !filterClients(data, scopeFromUI()).length) return;
+  const scope = scopeFromUI(), detail = $('exportdetail').value;
+  exporting = true; render(); message('Preparando descarga…');
+  try {
+    const res = await fetch('/api/export', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ format, scope, detail }) });
+    if (!res.ok) { const body = await res.json(); throw new Error(body.error || 'No se pudo descargar.'); }
+    const blob = await res.blob(), url = URL.createObjectURL(blob), link = el('a');
+    link.href = url;
+    link.download = (res.headers.get('Content-Disposition') || '').match(/filename="([^"]+)"/)?.[1] || 'lista-clientes.' + format;
+    document.body.append(link); link.click(); link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    message('Descarga preparada · ' + res.headers.get('X-Record-Count') + ' registros.');
+  } catch (e) { message(e.message || 'No se pudo descargar.', true); }
+  finally { exporting = false; render(); }
+}
+$('pdf').onclick = () => downloadList('pdf');
+$('xlsx').onclick = () => downloadList('xlsx');
+$('copylist').onclick = async () => {
+  const groups = groupClients(data, filterClients(data, scopeFromUI()));
+  const text = groups.map(({ section, clients }) => section.title + '\n' +
+    clients.map((c, i) => (i + 1) + '. ' + c.name).join('\n')).join('\n\n');
+  if (!text) return;
+  try { await navigator.clipboard.writeText(text); message('Nombres copiados. Puedes pegarlos en WhatsApp.'); }
+  catch {
+    $('copytext').value = text; $('copydialog').showModal(); $('copytext').focus(); $('copytext').select();
+  }
+};
+$('closecopy').onclick = () => $('copydialog').close();
 for (const id of ['search','status','channel']) $(id).addEventListener('input', () => { page = 0; render(); });
 $('clear').onclick = () => { for (const id of ['search','status','channel']) $(id).value = ''; page = 0; message(''); render(); };
 $('refresh').onclick = () => load(true);

@@ -4,5 +4,8 @@
     {"source": "/clientes", "destination": "/index.html"},
     {"source": "/clientes/", "destination": "/index.html"}
   ],
-  "functions": {"api/*.js": {"maxDuration": 30}}
+  "functions": {
+    "api/clients.js": {"maxDuration": 30},
+    "api/export.js": {"maxDuration": 30, "includeFiles": ["node_modules/@fontsource/noto-sans/files/noto-sans-latin-400-normal.woff", "node_modules/@fontsource/noto-sans/files/noto-sans-latin-700-normal.woff"]}
+  }
 }
