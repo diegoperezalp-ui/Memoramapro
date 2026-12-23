@@ -137,6 +137,7 @@ function renderSheet(filtered) {
   const addRow = (number, c) => {
     if (hasFilters && (!c || !matching.has(c.id))) return;
     const tr = el('tr'); tr.append(el('th', number, 'rownum'));
+    if (c?.status === 'Pagado') tr.classList.add('paidrow');
     for (const col of cols) {
       const meta = sheet.cells[col.key + number], value = c?.fields?.[col.key] ?? '';
       const td = el('td', displayValue(value, meta), 'sourcecell'); styleCell(td, meta); tr.append(td);
@@ -157,6 +158,7 @@ function renderOverview(filtered) {
   head.append(hr);
   for (const c of filtered) {
     const tr = el('tr'), act = el('td'); act.append(editButton(c));
+    if (c.status === 'Pagado') tr.classList.add('paidrow');
     tr.append(el('td', c.name), el('td', sectionFor(c.section)?.title || ''), el('td', c.status), el('td', labels[c.channel]), act);
     rows.append(tr);
   }
@@ -166,7 +168,7 @@ function renderCards(filtered) {
   const pages = Math.max(1, Math.ceil(filtered.length / pageSize)); page = Math.min(page, pages - 1);
   if (!filtered.length) cards.append(el('div', 'No hay registros que coincidan con los filtros.', 'empty'));
   for (const c of filtered.slice(page * pageSize, (page + 1) * pageSize)) {
-    const card = el('article', undefined, 'clientcard'), top = el('div', undefined, 'cardtop');
+    const card = el('article', undefined, 'clientcard' + (c.status === 'Pagado' ? ' paidcard' : '')), top = el('div', undefined, 'cardtop');
     const identity = el('div'), meta = sectionFor(c.section)?.title || '';
     identity.append(el('h3', c.name, 'cardname'), el('p', meta + (c.sourceRow ? ' · Fila ' + c.sourceRow : ''), 'cardmeta'));
     top.append(identity, el('span', labels[c.channel], 'pill ' + (c.channel === 'transferencia' ? 'blue' : 'amber')));
@@ -175,6 +177,7 @@ function renderCards(filtered) {
     status.setAttribute('aria-label', 'Estado de ' + c.name);
     for (const s of statuses) { const option = el('option', s); option.value = s; status.append(option); }
     status.value = c.status;
+    if (c.status === 'Pagado') status.classList.add('paidselect');
     status.onchange = async () => {
       status.disabled = true;
       try { await change({ type: 'save', client: { ...c, status: status.value } }); render(); message('Estado guardado.'); }
