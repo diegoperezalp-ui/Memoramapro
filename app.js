@@ -138,6 +138,7 @@ function render() {
     (!query || normalize([c.name, ...Object.values(c.fields || {})].join(' ')).includes(query)));
   if (data.workbook?.sheets?.[active]) renderSheet(filtered);
   else renderOverview(filtered);
+  $('scrollhint').hidden = !data.workbook?.sheets?.[active];
   $('count').textContent = filtered.length ? 'Mostrando ' + filtered.length + ' de ' + list.length + ' registros.' : 'No hay registros que coincidan con la búsqueda.';
 }
 function renderFields(section, client) {

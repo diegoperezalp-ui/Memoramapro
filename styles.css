@@ -17,3 +17,6 @@ dialog{border:1px solid var(--line);border-radius:18px;width:min(650px,calc(100%
 .sheetgrid .admincell,.sheetgrid .adminhead{background:#f2f7f6;white-space:nowrap;min-width:90px}
 .sheetgrid .adminhead{color:#31565b}
 textarea{font:inherit;color:var(--ink);border:1px solid #cbd9df;border-radius:8px;padding:10px;resize:vertical;min-height:62px;width:100%}
+.scrollhint{font-size:13px;color:var(--muted);margin:0 0 10px}
+.tablewrap:has(.sheetgrid){max-height:58vh;overflow:auto;border:1px solid var(--line);border-radius:8px}
+.sheetgrid thead{position:sticky;top:0;z-index:2}
