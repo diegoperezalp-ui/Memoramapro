@@ -1,34 +1,92 @@
 const $ = id => document.getElementById(id);
-let data = { sections: [], clients: [] }, active = 'sheet-1', editing = null, fieldInputs = {};
 const labels = { transferencia: 'Transferencia', efectivo: 'Efectivo' };
-const element = (tag, text, cls) => {
-  const el = document.createElement(tag);
-  if (text !== undefined) el.textContent = text;
-  if (cls) el.className = cls;
-  return el;
-};
+const statuses = ['Sin revisar', 'Pendiente', 'Pagado'];
 const normalize = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const el = (tag, text, cls) => {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  if (cls) node.className = cls;
+  return node;
+};
+function icon(name) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg'), use = document.createElementNS(ns, 'use');
+  svg.setAttribute('class', 'icon'); svg.setAttribute('aria-hidden', 'true');
+  use.setAttribute('href', '#i-' + name); svg.append(use); return svg;
+}
+let data = { sections: [], clients: [] }, active = 'sheet-1', editing = null, fieldInputs = {};
+let view, page = 0, loading = false, writing = false, generation = 0;
+let toastTimer;
+const pageSize = 24, expanded = new Set(), narrow = matchMedia('(max-width: 760px)');
+let preferred;
+try { preferred = localStorage.getItem('client-view'); } catch {}
+view = ['cards','sheet'].includes(preferred) ? preferred : narrow.matches ? 'cards' : 'sheet';
+narrow.addEventListener('change', () => {
+  if (!preferred) { view = narrow.matches ? 'cards' : 'sheet'; page = 0; render(); }
+});
 const current = () => data.clients.filter(c => active === 'all' || c.section === active);
-function message(text) { $('notice').textContent = text; }
-function styleCell(el, meta) {
+const sectionFor = id => data.sections.find(s => s.id === id);
+function message(text, error = false) {
+  $('notice').textContent = text;
+  $('notice').classList.toggle('error', error);
+  clearTimeout(toastTimer);
+  const toast = $('toast');
+  toast.textContent = text; toast.className = error ? 'error' : ''; toast.hidden = !text;
+  if (text) toastTimer = setTimeout(() => { toast.hidden = true; }, error ? 7000 : 4000);
+}
+function connection(state, text) {
+  $('connection').className = 'connection ' + state;
+  $('connectiontext').textContent = state === 'online' && narrow.matches ? 'En línea' : text;
+}
+function selectSection(id) {
+  active = id; page = 0; expanded.clear(); message(''); render();
+}
+async function request(action) {
+  const res = await fetch('/api/clients', action ? {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(action)
+  } : { cache: 'no-store' });
+  const body = await res.json();
+  if (!res.ok) throw new Error(body.error || 'No se pudo completar la operación.');
+  return body;
+}
+async function load(show = false) {
+  if (loading || writing) return;
+  loading = true; const version = generation; $('refresh').disabled = true;
+  try {
+    const next = await request();
+    if (version !== generation) return;
+    const changed = JSON.stringify(next) !== JSON.stringify(data);
+    data = next;
+    if (!sectionFor(active) && active !== 'all') active = data.sections[0]?.id || 'all';
+    if (changed) render();
+    connection('online', 'Registro compartido');
+    if (show) message('Registro actualizado.');
+  } catch (e) {
+    connection('offline', 'Sin conexión');
+    message('No se pudo cargar el registro. Intenta actualizar. ' + e.message, true);
+  } finally { loading = false; $('refresh').disabled = false; }
+}
+async function change(action) {
+  if (writing) throw new Error('Espera a que termine el guardado actual.');
+  writing = true; generation++;
+  try {
+    const next = await request(action);
+    data = next; connection('online', 'Registro compartido');
+    return next;
+  } finally { writing = false; }
+}
+function styleCell(node, meta) {
   const st = data.workbook?.styles?.[meta?.style];
   if (!st) return;
-  if (st.background) el.style.backgroundColor = st.background;
-  if (st.color) el.style.color = st.color;
-  if (st.bold) el.style.fontWeight = '700';
-  if (st.italic) el.style.fontStyle = 'italic';
-  if (['left','right','center'].includes(st.align)) el.style.textAlign = st.align;
-  if (st.wrap) el.style.whiteSpace = 'pre-wrap';
-  if (st.border) el.classList.add('sourceborder');
-  if (meta?.formula) el.title = 'Fórmula original: ' + meta.formula;
-  if (meta?.comment) el.title += (el.title ? '\n' : '') + meta.comment;
-}
-function appendActions(tr, c) {
-  const status = element('td', c.status, 'admincell');
-  const channel = element('td', labels[c.channel], 'admincell');
-  const act = element('td', undefined, 'admincell');
-  const b = element('button', 'Editar', 'quiet edit');
-  b.onclick = () => openEditor(c); act.append(b); tr.append(status, channel, act);
+  if (st.background) node.style.backgroundColor = st.background;
+  if (st.color) node.style.color = st.color;
+  if (st.bold) node.style.fontWeight = '700';
+  if (st.italic) node.style.fontStyle = 'italic';
+  if (['left','right','center'].includes(st.align)) node.style.textAlign = st.align;
+  if (st.wrap) node.style.whiteSpace = 'pre-wrap';
+  if (st.border) node.classList.add('sourceborder');
+  if (meta?.formula) node.title = 'Fórmula original: ' + meta.formula;
+  if (meta?.comment) node.title += (node.title ? '\n' : '') + meta.comment;
 }
 function displayValue(value, meta) {
   if (value === '' || value == null || !meta) return String(value ?? '');
@@ -44,152 +102,204 @@ function displayValue(value, meta) {
   if (date && meta.kind === 'date-dmmm') return Number(date[1]) + '-' + ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'][Number(date[2])-1];
   return str;
 }
+function editButton(c) {
+  const b = el('button', 'Editar', 'quiet edit'); b.type = 'button';
+  b.onclick = () => openEditor(c); return b;
+}
+function appendActions(tr, c) {
+  const status = el('td', c.status, 'admincell'), channel = el('td', labels[c.channel], 'admincell');
+  const act = el('td', undefined, 'admincell'); act.append(editButton(c)); tr.append(status, channel, act);
+}
 function renderSheet(filtered) {
   const sheet = data.workbook.sheets[active], head = $('tablehead'), rows = $('rows');
   head.replaceChildren(); rows.replaceChildren(); $('sheettable').className = 'sheetgrid';
-  const cols = sheet.columns, letters = element('tr');
-  letters.append(element('th', ''));
+  const cols = sheet.columns, letters = el('tr'); letters.append(el('th', ''));
   for (const col of cols) {
-    const th = element('th', col.key, 'letter');
+    const th = el('th', col.key, 'letter');
     th.style.minWidth = Math.min(330, Math.max(100, (col.width || 14) * 7)) + 'px';
     if (col.hidden) th.title = 'Columna oculta en el Excel original';
     letters.append(th);
   }
-  for (const text of ['Estado','Forma de pago','Acción']) letters.append(element('th', text, 'letter'));
+  for (const text of ['Estado','Forma de pago','Acción']) letters.append(el('th', text, 'letter'));
   head.append(letters);
-  const headers = element('tr');
-  headers.append(element('th', '1', 'rownum'));
+  const headers = el('tr'); headers.append(el('th', '1', 'rownum'));
   const merge = sheet.merged.includes('A1:B1');
   for (const col of cols) {
     if (merge && col.key === 'B') continue;
-    const meta = sheet.cells[col.key + '1'], th = element('th', meta?.display || '', 'sourcecell');
-    styleCell(th, meta);
-    if (merge && col.key === 'A') th.colSpan = 2;
-    headers.append(th);
+    const meta = sheet.cells[col.key + '1'], th = el('th', meta?.display || '', 'sourcecell');
+    styleCell(th, meta); if (merge && col.key === 'A') th.colSpan = 2; headers.append(th);
   }
-  for (const text of ['Estado','Forma de pago','Acción']) headers.append(element('th', text, 'adminhead'));
+  for (const text of ['Estado','Forma de pago','Acción']) headers.append(el('th', text, 'adminhead'));
   head.append(headers);
   const hasFilters = Boolean($('search').value || $('status').value || $('channel').value);
   const matching = new Set(filtered.map(c => c.id));
-  const source = new Map(data.clients.filter(c => c.section === active && c.sourceRow).map(c => [c.sourceRow, c]));
+  const source = new Map(current().filter(c => c.sourceRow).map(c => [c.sourceRow, c]));
   const addRow = (number, c) => {
     if (hasFilters && (!c || !matching.has(c.id))) return;
-    const tr = element('tr');
-    tr.append(element('th', number, 'rownum'));
+    const tr = el('tr'); tr.append(el('th', number, 'rownum'));
     for (const col of cols) {
       const meta = sheet.cells[col.key + number], value = c?.fields?.[col.key] ?? '';
-      const text = displayValue(value, meta);
-      const td = element('td', text, 'sourcecell');
-      styleCell(td, meta); tr.append(td);
+      const td = el('td', displayValue(value, meta), 'sourcecell'); styleCell(td, meta); tr.append(td);
     }
     if (c) appendActions(tr, c);
-    else for (let i = 0; i < 3; i++) tr.append(element('td', '', 'admincell'));
+    else for (let i = 0; i < 3; i++) tr.append(el('td', '', 'admincell'));
     rows.append(tr);
   };
   for (let n = 2; n <= sheet.maxRow; n++) addRow(n, source.get(n));
   let n = sheet.maxRow;
-  for (const c of data.clients.filter(c => c.section === active && !c.sourceRow)) addRow(++n, c);
+  for (const c of current().filter(c => !c.sourceRow)) addRow(++n, c);
 }
 function renderOverview(filtered) {
-  const head = $('tablehead'), rows = $('rows');
-  $('sheettable').className = ''; head.replaceChildren(); rows.replaceChildren();
-  const hr = element('tr');
-  for (const text of ['Cliente','Apartado','Estado','Forma de pago','Acción']) hr.append(element('th', text));
+  const head = $('tablehead'), rows = $('rows'); $('sheettable').className = '';
+  head.replaceChildren(); rows.replaceChildren();
+  const hr = el('tr');
+  for (const text of ['Cliente','Hoja','Estado','Forma de pago','Acción']) hr.append(el('th', text));
   head.append(hr);
   for (const c of filtered) {
-    const tr = element('tr');
-    tr.append(element('td', c.name), element('td', data.sections.find(s => s.id === c.section)?.title || ''), element('td', c.status), element('td', labels[c.channel]));
-    const act = element('td'), b = element('button', 'Editar', 'quiet edit');
-    b.onclick = () => openEditor(c); act.append(b); tr.append(act); rows.append(tr);
+    const tr = el('tr'), act = el('td'); act.append(editButton(c));
+    tr.append(el('td', c.name), el('td', sectionFor(c.section)?.title || ''), el('td', c.status), el('td', labels[c.channel]), act);
+    rows.append(tr);
   }
 }
-async function request(action) {
-  const res = await fetch('/api/clients', action ? {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(action)
-  } : { cache: 'no-store' });
-  const body = await res.json();
-  if (!res.ok) throw new Error(body.error || 'No se pudo completar la operación.');
-  return body;
-}
-async function load(show = false) {
-  try { data = await request(); render(); if (show) message('Registro actualizado.'); }
-  catch (e) { message('No se pudo cargar el registro. ' + e.message); }
+function renderCards(filtered) {
+  const cards = $('cards'); cards.replaceChildren();
+  const pages = Math.max(1, Math.ceil(filtered.length / pageSize)); page = Math.min(page, pages - 1);
+  if (!filtered.length) cards.append(el('div', 'No hay registros que coincidan con los filtros.', 'empty'));
+  for (const c of filtered.slice(page * pageSize, (page + 1) * pageSize)) {
+    const card = el('article', undefined, 'clientcard'), top = el('div', undefined, 'cardtop');
+    const identity = el('div'), meta = sectionFor(c.section)?.title || '';
+    identity.append(el('h3', c.name, 'cardname'), el('p', meta + (c.sourceRow ? ' · Fila ' + c.sourceRow : ''), 'cardmeta'));
+    top.append(identity, el('span', labels[c.channel], 'pill ' + (c.channel === 'transferencia' ? 'blue' : 'amber')));
+    card.append(top);
+    const actions = el('div', undefined, 'cardactions'), status = el('select');
+    status.setAttribute('aria-label', 'Estado de ' + c.name);
+    for (const s of statuses) { const option = el('option', s); option.value = s; status.append(option); }
+    status.value = c.status;
+    status.onchange = async () => {
+      status.disabled = true;
+      try { await change({ type: 'save', client: { ...c, status: status.value } }); render(); message('Estado guardado.'); }
+      catch (e) { status.value = c.status; message(e.message, true); }
+      finally { status.disabled = false; }
+    };
+    actions.append(status, editButton(c)); card.append(actions);
+    const details = el('details'); details.open = expanded.has(c.id);
+    details.append(el('summary', 'Ver datos de la hoja'));
+    const dl = el('dl', undefined, 'detailgrid'), section = sectionFor(c.section);
+    for (const col of section?.columns || []) {
+      if (col.key === section.nameColumn || c.fields?.[col.key] == null || c.fields[col.key] === '') continue;
+      const cell = c.sourceRow ? data.workbook?.sheets?.[c.section]?.cells?.[col.key + c.sourceRow] : null;
+      dl.append(el('dt', col.label + ' (' + col.key + ')'), el('dd', displayValue(c.fields[col.key], cell)));
+    }
+    if (!dl.childElementCount) dl.append(el('dt', 'Datos'), el('dd', 'Sin datos adicionales.'));
+    details.append(dl); details.ontoggle = () => details.open ? expanded.add(c.id) : expanded.delete(c.id);
+    card.append(details); cards.append(card);
+  }
+  $('pager').hidden = pages <= 1;
+  $('prev').disabled = page === 0; $('next').disabled = page >= pages - 1;
+  $('pageinfo').textContent = 'Página ' + (page + 1) + ' de ' + pages;
 }
 function render() {
-  const nav = $('sections'); nav.replaceChildren();
-  for (const s of [{ id: 'all', title: 'Todos los apartados' }, ...data.sections]) {
-    const b = element('button', s.title, s.id === active ? 'active' : '');
-    b.append(element('b', s.id === 'all' ? data.clients.length : data.clients.filter(c => c.section === s.id).length));
-    b.onclick = () => { active = s.id; message(''); render(); };
-    nav.append(b);
+  const nav = $('sections'), select = $('sectionselect'); nav.replaceChildren(); select.replaceChildren();
+  for (const s of [{ id: 'all', title: 'Todas las hojas' }, ...data.sections]) {
+    const count = s.id === 'all' ? data.clients.length : data.clients.filter(c => c.section === s.id).length;
+    const b = el('button', undefined, s.id === active ? 'active' : '');
+    b.type = 'button'; b.setAttribute('aria-pressed', String(s.id === active));
+    b.append(icon(s.id === 'all' ? 'grid' : 'sheet'), el('span', s.title), el('b', count));
+    b.onclick = () => selectSection(s.id); nav.append(b);
+    const option = el('option', s.title + ' · ' + count); option.value = s.id; select.append(option);
   }
+  select.value = active;
   const list = current(), stats = $('stats'); stats.replaceChildren();
-  for (const [n, label] of [
-    [list.length, 'Registros'], [list.filter(c => c.status === 'Pagado').length, 'Pagados'],
-    [list.filter(c => c.status === 'Pendiente').length, 'Pendientes'],
-    [list.filter(c => c.channel === 'transferencia').length, 'Transferencias']
-  ]) {
-    const box = element('div', undefined, 'stat');
-    box.append(element('strong', n), element('span', label)); stats.append(box);
+  const metrics = [
+    [list.length, 'Registros', 'grid', '', ''],
+    [list.filter(c => c.status === 'Pagado').length, 'Pagados', 'check', 'Pagado', ''],
+    [list.filter(c => c.status === 'Pendiente').length, 'Pendientes', 'clock', 'Pendiente', ''],
+    [list.filter(c => c.channel === 'transferencia').length, 'Transferencias', 'transfer', '', 'transferencia']
+  ];
+  for (const [n, label, pict, status, channel] of metrics) {
+    const selected = $('status').value === status && $('channel').value === channel && !$('search').value;
+    const b = el('button', undefined, 'stat' + (selected ? ' selected' : '')); b.type = 'button';
+    b.setAttribute('aria-pressed', String(selected));
+    const symbol = el('div', undefined, 'staticon'); symbol.append(icon(pict));
+    b.append(el('strong', n), symbol, el('span', label));
+    b.onclick = () => { $('status').value = status; $('channel').value = channel; $('search').value = ''; page = 0; render(); };
+    stats.append(b);
   }
-  $('listtitle').textContent = data.sections.find(s => s.id === active)?.title || 'Todos los clientes';
+  $('listtitle').textContent = sectionFor(active)?.title || 'Todos los clientes';
   const query = normalize($('search').value), status = $('status').value, channel = $('channel').value;
   const filtered = list.filter(c => (!status || c.status === status) && (!channel || c.channel === channel) &&
     (!query || normalize([c.name, ...Object.values(c.fields || {})].join(' ')).includes(query)));
-  if (data.workbook?.sheets?.[active]) renderSheet(filtered);
+  $('count').textContent = filtered.length + ' de ' + list.length + ' registros';
+  $('viewcards').classList.toggle('selected', view === 'cards');
+  $('viewsheet').classList.toggle('selected', view === 'sheet');
+  $('viewcards').setAttribute('aria-pressed', String(view === 'cards'));
+  $('viewsheet').setAttribute('aria-pressed', String(view === 'sheet'));
+  $('cards').hidden = view !== 'cards'; $('tablewrap').hidden = view !== 'sheet';
+  $('scrollhint').hidden = view !== 'sheet' || !data.workbook?.sheets?.[active];
+  $('pager').hidden = view !== 'cards';
+  if (view === 'cards') renderCards(filtered);
+  else if (data.workbook?.sheets?.[active]) renderSheet(filtered);
   else renderOverview(filtered);
-  $('scrollhint').hidden = !data.workbook?.sheets?.[active];
-  $('count').textContent = filtered.length ? 'Mostrando ' + filtered.length + ' de ' + list.length + ' registros.' : 'No hay registros que coincidan con la búsqueda.';
 }
 function renderFields(section, client) {
-  const s = data.sections.find(x => x.id === section);
-  const target = $('fields'); target.replaceChildren(); fieldInputs = {};
+  const s = sectionFor(section), target = $('fields'); target.replaceChildren(); fieldInputs = {};
   for (const col of s?.columns || []) {
     if (col.key === s.nameColumn) continue;
-    const label = element('label', col.label + ' (' + col.key + ')');
+    const label = el('label', col.label + ' (' + col.key + ')');
     const value = client?.fields?.[col.key] ?? '';
-    const input = element(String(value).includes('\n') || String(value).length > 80 ? 'textarea' : 'input');
-    input.value = value;
-    label.append(input); target.append(label); fieldInputs[col.key] = input;
+    const input = el(String(value).includes('\n') || String(value).length > 80 ? 'textarea' : 'input');
+    input.value = value; label.append(input); target.append(label); fieldInputs[col.key] = input;
   }
 }
 function openEditor(c = null) {
-  if (!data.sections.length) { message('El registro todavía no tiene apartados.'); return; }
-  editing = c;
-  $('edittitle').textContent = c ? 'Editar cliente' : 'Nuevo cliente';
-  $('name').value = c?.name || '';
-  $('editstatus').value = c?.status || 'Sin revisar';
-  $('editchannel').value = c?.channel || 'efectivo';
-  $('section').replaceChildren();
-  for (const s of data.sections) { const o = element('option', s.title); o.value = s.id; $('section').append(o); }
+  if (!data.sections.length) { message('El registro todavía no tiene hojas.', true); return; }
+  editing = c; $('edittitle').textContent = c ? 'Editar cliente' : 'Nuevo cliente';
+  $('name').value = c?.name || ''; $('editstatus').value = c?.status || 'Sin revisar';
+  $('editchannel').value = c?.channel || 'efectivo'; $('section').replaceChildren();
+  for (const s of data.sections) { const o = el('option', s.title); o.value = s.id; $('section').append(o); }
   $('section').value = c?.section || (active !== 'all' ? active : data.sections[0].id);
-  $('section').disabled = !!c;
-  renderFields($('section').value, c);
+  $('section').disabled = !!c; renderFields($('section').value, c);
   $('delete').hidden = !c; $('editerror').textContent = ''; $('editor').showModal();
 }
 $('section').onchange = () => renderFields($('section').value, null);
+$('sectionselect').onchange = e => selectSection(e.target.value);
 $('add').onclick = () => openEditor();
 $('close').onclick = $('cancel').onclick = () => $('editor').close();
 $('editform').onsubmit = async e => {
   e.preventDefault();
-  const section = $('section').value, s = data.sections.find(x => x.id === section);
-  const fields = { ...(editing?.fields || {}) };
+  const section = $('section').value, s = sectionFor(section), fields = { ...(editing?.fields || {}) };
   for (const [key, input] of Object.entries(fieldInputs)) fields[key] = input.value;
   if (s?.nameColumn) fields[s.nameColumn] = $('name').value;
   const client = { ...(editing || {}), name: $('name').value, section, fields,
     status: $('editstatus').value, channel: $('editchannel').value };
+  const submit = e.currentTarget.querySelector('[type="submit"]'); submit.disabled = true;
   try {
-    data = await request({ type: 'save', client }); $('editor').close(); render(); message('Cambios guardados.');
+    await change({ type: 'save', client }); $('editor').close();
+    if (!editing && active !== 'all' && active !== section) active = section;
+    page = 0; render(); message('Cambios guardados.');
   } catch (err) { $('editerror').textContent = err.message; }
+  finally { submit.disabled = false; }
 };
 $('delete').onclick = async () => {
-  if (!editing || !confirm('¿Eliminar este registro del apartado?')) return;
+  if (!editing || !confirm('¿Eliminar este registro de la hoja?')) return;
+  $('delete').disabled = true;
   try {
-    data = await request({ type: 'delete', id: editing.id, revision: editing.revision });
+    await change({ type: 'delete', id: editing.id, revision: editing.revision });
     $('editor').close(); render(); message('Registro eliminado.');
   } catch (err) { $('editerror').textContent = err.message; }
+  finally { $('delete').disabled = false; }
 };
-for (const id of ['search','status','channel']) $(id).addEventListener('input', render);
+function setView(next) {
+  view = next; preferred = next; page = 0;
+  try { localStorage.setItem('client-view', next); } catch {}
+  render();
+}
+$('viewcards').onclick = () => setView('cards');
+$('viewsheet').onclick = () => setView('sheet');
+for (const id of ['search','status','channel']) $(id).addEventListener('input', () => { page = 0; render(); });
+$('clear').onclick = () => { for (const id of ['search','status','channel']) $(id).value = ''; page = 0; message(''); render(); };
 $('refresh').onclick = () => load(true);
-load();
-setInterval(() => { if (!$('editor').open && document.visibilityState === 'visible') load(); }, 20000);
+$('prev').onclick = () => { if (page > 0) { page--; render(); } };
+$('next').onclick = () => { page++; render(); };
+render(); load();
+setInterval(() => { if (!$('editor').open && document.visibilityState === 'visible') load(); }, 30000);
