@@ -1,4 +1,8 @@
 {
   "version": 2,
+  "rewrites": [
+    {"source": "/clientes", "destination": "/index.html"},
+    {"source": "/clientes/", "destination": "/index.html"}
+  ],
   "functions": {"api/*.js": {"maxDuration": 30}}
 }
