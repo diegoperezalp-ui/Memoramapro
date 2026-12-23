@@ -7,3 +7,13 @@ nav{display:grid;gap:6px}nav button{display:flex;align-items:center;justify-cont
 dialog{border:1px solid var(--line);border-radius:18px;width:min(650px,calc(100% - 24px));max-height:90vh;color:var(--ink);padding:24px;box-shadow:0 18px 70px #172f4340}dialog::backdrop{background:#172f4380}.dialoghead{margin-bottom:20px}.dialoghead h2{margin-top:4px}.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.wide{grid-column:1/-1}dialog h3{font-size:17px;margin:22px 0 12px}.actions{margin-top:22px;flex-wrap:wrap}#editerror{color:#a12c35;margin-top:10px;font-size:13px}
 @media(max-width:850px){.shell{grid-template-columns:1fr}aside{border-right:0;border-bottom:1px solid var(--line);padding:16px}aside h2,.legend{display:none}nav{display:flex;overflow:auto;margin-top:8px}nav button{white-space:nowrap}.stats{grid-template-columns:repeat(2,1fr)}.shell main{padding:22px 16px}.top{padding:0 16px}.filters{grid-template-columns:1fr 1fr}.search{grid-column:1/-1}}
 @media(max-width:520px){.heading{align-items:flex-start;flex-direction:column}.live{font-size:11px}.panel{padding:14px}.formgrid{grid-template-columns:1fr}.wide{grid-column:auto}.stat{padding:12px}}
+.sheetgrid{width:max-content;min-width:100%;table-layout:auto}
+.sheetgrid td,.sheetgrid th{border-right:1px solid #dce4e8;padding:8px 10px;vertical-align:top}
+.sheetgrid .sourcecell{min-width:100px;max-width:420px;white-space:pre-wrap;overflow-wrap:anywhere;font-weight:400}
+.sheetgrid .sourceborder{border:1px solid #aebbc2}
+.sheetgrid .letter,.sheetgrid .rownum{background:#e5ecef;color:#50636e;text-align:center;font-weight:600;font-size:12px}
+.sheetgrid .rownum,.sheetgrid td:first-child{min-width:42px;width:42px;font-weight:600}
+.sheetgrid .rownum{position:sticky;left:0;z-index:1}
+.sheetgrid .admincell,.sheetgrid .adminhead{background:#f2f7f6;white-space:nowrap;min-width:90px}
+.sheetgrid .adminhead{color:#31565b}
+textarea{font:inherit;color:var(--ink);border:1px solid #cbd9df;border-radius:8px;padding:10px;resize:vertical;min-height:62px;width:100%}

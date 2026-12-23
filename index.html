@@ -15,13 +15,13 @@
   <div class="shell">
     <aside>
       <div class="eyebrow">DIRECTORIO</div>
-      <h2>Apartados</h2>
+      <h2>Hojas de Excel</h2>
       <nav id="sections" aria-label="Apartados"></nav>
       <div class="legend"><b>Forma de pago</b><p><i class="dot transfer"></i> Transferencia · despacho</p><p><i class="dot cash"></i> Efectivo · contador</p></div>
     </aside>
     <main>
       <div class="eyebrow">PANEL DE SEGUIMIENTO</div>
-      <div class="heading"><div><h1>Control de clientes</h1><p>Consulta y actualiza los registros de cada apartado.</p></div><button id="add" class="primary">＋ Nuevo cliente</button></div>
+      <div class="heading"><div><h1>Control de clientes</h1><p>Consulta todos los datos de cada hoja y agrega clientes cuando lo necesites.</p></div><button id="add" class="primary">＋ Nuevo cliente</button></div>
       <section class="stats" id="stats" aria-label="Resumen del apartado"></section>
       <section class="panel">
         <div class="panelhead"><div><div class="eyebrow">LISTADO</div><h2 id="listtitle">Clientes</h2></div><button id="refresh" class="quiet">↻ Actualizar</button></div>
@@ -31,7 +31,7 @@
           <label><span>Forma de pago</span><select id="channel"><option value="">Todas</option><option value="transferencia">Transferencia</option><option value="efectivo">Efectivo</option></select></label>
         </div>
         <div id="notice" role="status"></div>
-        <div class="tablewrap"><table><thead><tr><th>Cliente</th><th>Estado</th><th>Forma de pago</th><th>Responsable</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
+        <div class="tablewrap"><table id="sheettable"><thead id="tablehead"></thead><tbody id="rows"></tbody></table></div>
         <div id="count" class="count"></div>
       </section>
     </main>

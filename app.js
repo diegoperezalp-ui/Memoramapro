@@ -1,5 +1,5 @@
 const $ = id => document.getElementById(id);
-let data = { sections: [], clients: [] }, active = 'all', editing = null, fieldInputs = {};
+let data = { sections: [], clients: [] }, active = 'sheet-1', editing = null, fieldInputs = {};
 const labels = { transferencia: 'Transferencia', efectivo: 'Efectivo' };
 const element = (tag, text, cls) => {
   const el = document.createElement(tag);
@@ -10,6 +10,99 @@ const element = (tag, text, cls) => {
 const normalize = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const current = () => data.clients.filter(c => active === 'all' || c.section === active);
 function message(text) { $('notice').textContent = text; }
+function styleCell(el, meta) {
+  const st = data.workbook?.styles?.[meta?.style];
+  if (!st) return;
+  if (st.background) el.style.backgroundColor = st.background;
+  if (st.color) el.style.color = st.color;
+  if (st.bold) el.style.fontWeight = '700';
+  if (st.italic) el.style.fontStyle = 'italic';
+  if (['left','right','center'].includes(st.align)) el.style.textAlign = st.align;
+  if (st.wrap) el.style.whiteSpace = 'pre-wrap';
+  if (st.border) el.classList.add('sourceborder');
+  if (meta?.formula) el.title = 'Fórmula original: ' + meta.formula;
+  if (meta?.comment) el.title += (el.title ? '\n' : '') + meta.comment;
+}
+function appendActions(tr, c) {
+  const status = element('td', c.status, 'admincell');
+  const channel = element('td', labels[c.channel], 'admincell');
+  const act = element('td', undefined, 'admincell');
+  const b = element('button', 'Editar', 'quiet edit');
+  b.onclick = () => openEditor(c); act.append(b); tr.append(status, channel, act);
+}
+function displayValue(value, meta) {
+  if (value === '' || value == null || !meta) return String(value ?? '');
+  const str = String(value);
+  if (['money','decimal'].includes(meta.kind) && Number.isFinite(Number(str))) {
+    const n = Number(str);
+    if (n === 0) return meta.kind === 'money' ? '$-' : '-';
+    return (n < 0 ? '-' : '') + (meta.kind === 'money' ? '$' : '') +
+      Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+  const date = str.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  if (date && meta.kind === 'date-mdy') return date[2] + '-' + date[1] + '-' + date[3].slice(2);
+  if (date && meta.kind === 'date-dmmm') return Number(date[1]) + '-' + ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'][Number(date[2])-1];
+  return str;
+}
+function renderSheet(filtered) {
+  const sheet = data.workbook.sheets[active], head = $('tablehead'), rows = $('rows');
+  head.replaceChildren(); rows.replaceChildren(); $('sheettable').className = 'sheetgrid';
+  const cols = sheet.columns, letters = element('tr');
+  letters.append(element('th', ''));
+  for (const col of cols) {
+    const th = element('th', col.key, 'letter');
+    th.style.minWidth = Math.min(330, Math.max(100, (col.width || 14) * 7)) + 'px';
+    if (col.hidden) th.title = 'Columna oculta en el Excel original';
+    letters.append(th);
+  }
+  for (const text of ['Estado','Forma de pago','Acción']) letters.append(element('th', text, 'letter'));
+  head.append(letters);
+  const headers = element('tr');
+  headers.append(element('th', '1', 'rownum'));
+  const merge = sheet.merged.includes('A1:B1');
+  for (const col of cols) {
+    if (merge && col.key === 'B') continue;
+    const meta = sheet.cells[col.key + '1'], th = element('th', meta?.display || '', 'sourcecell');
+    styleCell(th, meta);
+    if (merge && col.key === 'A') th.colSpan = 2;
+    headers.append(th);
+  }
+  for (const text of ['Estado','Forma de pago','Acción']) headers.append(element('th', text, 'adminhead'));
+  head.append(headers);
+  const hasFilters = Boolean($('search').value || $('status').value || $('channel').value);
+  const matching = new Set(filtered.map(c => c.id));
+  const source = new Map(data.clients.filter(c => c.section === active && c.sourceRow).map(c => [c.sourceRow, c]));
+  const addRow = (number, c) => {
+    if (hasFilters && (!c || !matching.has(c.id))) return;
+    const tr = element('tr');
+    tr.append(element('th', number, 'rownum'));
+    for (const col of cols) {
+      const meta = sheet.cells[col.key + number], value = c?.fields?.[col.key] ?? '';
+      const text = displayValue(value, meta);
+      const td = element('td', text, 'sourcecell');
+      styleCell(td, meta); tr.append(td);
+    }
+    if (c) appendActions(tr, c);
+    else for (let i = 0; i < 3; i++) tr.append(element('td', '', 'admincell'));
+    rows.append(tr);
+  };
+  for (let n = 2; n <= sheet.maxRow; n++) addRow(n, source.get(n));
+  let n = sheet.maxRow;
+  for (const c of data.clients.filter(c => c.section === active && !c.sourceRow)) addRow(++n, c);
+}
+function renderOverview(filtered) {
+  const head = $('tablehead'), rows = $('rows');
+  $('sheettable').className = ''; head.replaceChildren(); rows.replaceChildren();
+  const hr = element('tr');
+  for (const text of ['Cliente','Apartado','Estado','Forma de pago','Acción']) hr.append(element('th', text));
+  head.append(hr);
+  for (const c of filtered) {
+    const tr = element('tr');
+    tr.append(element('td', c.name), element('td', data.sections.find(s => s.id === c.section)?.title || ''), element('td', c.status), element('td', labels[c.channel]));
+    const act = element('td'), b = element('button', 'Editar', 'quiet edit');
+    b.onclick = () => openEditor(c); act.append(b); tr.append(act); rows.append(tr);
+  }
+}
 async function request(action) {
   const res = await fetch('/api/clients', action ? {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(action)
@@ -43,20 +136,8 @@ function render() {
   const query = normalize($('search').value), status = $('status').value, channel = $('channel').value;
   const filtered = list.filter(c => (!status || c.status === status) && (!channel || c.channel === channel) &&
     (!query || normalize([c.name, ...Object.values(c.fields || {})].join(' ')).includes(query)));
-  const rows = $('rows'); rows.replaceChildren();
-  for (const c of filtered) {
-    const tr = element('tr'), name = element('td', c.name);
-    if (active === 'all') {
-      const sub = element('div', data.sections.find(s => s.id === c.section)?.title || '', 'count');
-      sub.style.marginTop = '3px'; name.append(sub);
-    }
-    const st = element('td'); st.append(element('span', c.status, 'pill ' + (c.status === 'Pagado' ? 'paid' : c.status === 'Pendiente' ? 'pending' : 'neutral')));
-    const ch = element('td'); ch.append(element('span', labels[c.channel], 'pill ' + (c.channel === 'transferencia' ? 'blue' : 'amber')));
-    const who = element('td', c.channel === 'transferencia' ? 'Despacho' : 'Contador');
-    const act = element('td'), b = element('button', 'Editar', 'quiet edit');
-    b.onclick = () => openEditor(c); act.append(b);
-    tr.append(name, st, ch, who, act); rows.append(tr);
-  }
+  if (data.workbook?.sheets?.[active]) renderSheet(filtered);
+  else renderOverview(filtered);
   $('count').textContent = filtered.length ? 'Mostrando ' + filtered.length + ' de ' + list.length + ' registros.' : 'No hay registros que coincidan con la búsqueda.';
 }
 function renderFields(section, client) {
@@ -65,7 +146,9 @@ function renderFields(section, client) {
   for (const col of s?.columns || []) {
     if (col.key === s.nameColumn) continue;
     const label = element('label', col.label + ' (' + col.key + ')');
-    const input = element('input'); input.value = client?.fields?.[col.key] ?? '';
+    const value = client?.fields?.[col.key] ?? '';
+    const input = element(String(value).includes('\n') || String(value).length > 80 ? 'textarea' : 'input');
+    input.value = value;
     label.append(input); target.append(label); fieldInputs[col.key] = input;
   }
 }
