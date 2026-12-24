@@ -61,6 +61,18 @@ dialog .actions{position:sticky;bottom:0;background:#fff;z-index:2;padding:12px 
 .exportintro{flex:1 1 180px}.exportintro strong{font-size:14px}
 .exportbar label{display:grid;gap:3px;font-size:12px;font-weight:650;color:#405a64}.exportbar select{min-height:35px;padding:5px 26px 5px 8px;font-size:13px}
 .exportbuttons{display:flex;gap:6px;flex-wrap:wrap}.exportbuttons button{min-height:35px;padding:6px 10px;font-size:13px}
+.datepanel{border:1px solid #dfe9e9;border-radius:13px;padding:12px 14px;margin:-7px 0 15px;background:#fff}
+.datepanelhead{display:flex;justify-content:space-between;align-items:center;gap:10px}.datepanelhead strong,.datepanelhead small{display:block}.datepanelhead strong{font-size:14px}.datepanelhead small{color:var(--muted);font-size:12px;margin-top:2px}
+.datepanelhead .quiet{min-height:33px;padding:6px 10px;font-size:12px}
+.datecontrols{display:grid;grid-template-columns:minmax(175px,1.5fr) repeat(2,minmax(130px,1fr));gap:9px;margin-top:11px}
+.datecontrols label{display:grid;gap:4px;color:#405a64;font-size:12px;font-weight:650}.datecontrols select,.datecontrols input{min-height:37px;padding:6px 9px;font-size:13px}
+.datequick{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:10px}
+.datechip{border:1px solid #d9e5e5;border-radius:20px;background:#fff;color:#3f5e67;padding:6px 10px;font-size:12px;font-weight:650;min-height:32px}
+.datechip:hover,.datechip[aria-pressed=true]{background:#e6f3ef;border-color:#8bbdb0;color:#205e54}
+.datechip.paidshortcut{background:#f5faf7;border-color:#d3e8da;color:#376d4b}
+.datechip.paidshortcut:hover,.datechip.paidshortcut[aria-pressed=true]{background:#e0f2e5;border-color:#8ec69d;color:#205e38}
+.datequickdivider{height:20px;border-left:1px solid var(--line);margin:0 2px}
+.datehint{color:#70838a;font-size:11px;line-height:1.45;margin-top:9px}
 .copybody{padding:20px;display:grid;gap:12px}.copybody p{color:var(--muted)}.copybody textarea{min-height:220px}.copybody button{justify-self:end}
-@media(max-width:760px){.queues{grid-template-columns:1fr;gap:8px;margin-bottom:12px}.queue{padding:11px 13px}.exportbar{gap:9px}.exportbuttons{width:100%}.exportbuttons button{flex:1;min-height:42px}#listpanel{scroll-margin-top:72px}}
+@media(max-width:760px){.queues{grid-template-columns:1fr;gap:8px;margin-bottom:12px}.queue{padding:11px 13px}.datecontrols{grid-template-columns:1fr 1fr}.datecontrols label:first-child{grid-column:1/-1}.datepanel{padding:11px}.datequick{gap:5px}.datequickdivider{display:none}.exportbar{gap:9px}.exportbuttons{width:100%}.exportbuttons button{flex:1;min-height:42px}#listpanel{scroll-margin-top:72px}}
 @media(max-width:430px){.historytop{display:grid;gap:2px}.historytime{text-align:left}}

@@ -1,4 +1,4 @@
-import { filterClients, groupClients } from './filters.js';
+import { dateKey, filterClients, groupClients } from './filters.js';
 const $ = id => document.getElementById(id);
 const labels = { transferencia: 'Transferencia', efectivo: 'Efectivo' };
 const statuses = ['Sin revisar', 'Pendiente', 'Pagado'];
@@ -25,7 +25,8 @@ narrow.addEventListener('change', () => {
   if (!preferred) { view = narrow.matches ? 'cards' : 'sheet'; page = 0; render(); }
 });
 const current = () => data.clients.filter(c => active === 'all' || c.section === active);
-const scopeFromUI = () => ({ section: active, status: $('status').value, channel: $('channel').value, query: $('search').value });
+const scopeFromUI = () => ({ section: active, status: $('status').value, channel: $('channel').value,
+  query: $('search').value, dateField: $('datefield').value, dateFrom: $('datefrom').value, dateTo: $('dateto').value });
 const sectionFor = id => data.sections.find(s => s.id === id);
 function message(text, error = false) {
   $('notice').textContent = text;
@@ -49,6 +50,7 @@ function isQueue(channel = null) {
 }
 function selectQueue(channel) {
   active = 'all'; $('status').value = 'Pendiente'; $('channel').value = channel; $('search').value = '';
+  $('datefield').value = 'activity'; $('datefrom').value = ''; $('dateto').value = '';
   view = 'cards'; page = 0; expanded.clear(); message(''); render();
   $('listpanel').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
 }
@@ -142,7 +144,7 @@ function renderSheet(filtered) {
   }
   for (const text of ['Estado','Forma de pago','Acción']) headers.append(el('th', text, 'adminhead'));
   head.append(headers);
-  const hasFilters = Boolean($('search').value || $('status').value || $('channel').value);
+  const hasFilters = Boolean($('search').value || $('status').value || $('channel').value || $('datefrom').value || $('dateto').value);
   const matching = new Set(filtered.map(c => c.id));
   const source = new Map(current().filter(c => c.sourceRow).map(c => [c.sourceRow, c]));
   const addRow = (number, c) => {
@@ -263,16 +265,29 @@ function render() {
     [list.filter(c => c.channel === 'transferencia').length, 'Transferencias', 'transfer', '', 'transferencia']
   ];
   for (const [n, label, pict, status, channel] of metrics) {
-    const selected = $('status').value === status && $('channel').value === channel && !$('search').value;
+    const selected = $('status').value === status && $('channel').value === channel && !$('search').value && !$('datefrom').value && !$('dateto').value;
     const b = el('button', undefined, 'stat' + (selected ? ' selected' : '')); b.type = 'button';
     b.setAttribute('aria-pressed', String(selected));
     const symbol = el('div', undefined, 'staticon'); symbol.append(icon(pict));
     b.append(el('strong', n), symbol, el('span', label));
-    b.onclick = () => { $('status').value = status; $('channel').value = channel; $('search').value = ''; page = 0; render(); };
+    b.onclick = () => {
+      $('status').value = status; $('channel').value = channel; $('search').value = '';
+      $('datefield').value = 'activity'; $('datefrom').value = ''; $('dateto').value = '';
+      page = 0; render();
+    };
     stats.append(b);
   }
   $('listtitle').textContent = sectionFor(active)?.title || 'Todos los clientes';
   const filtered = filterClients(data, scopeFromUI());
+  const scope = scopeFromUI(), today = dateKey(new Date());
+  for (const chip of document.querySelectorAll('.datechip')) {
+    const selected = chip.dataset.paid
+      ? scope.dateField === 'payment' && scope.dateFrom === today && scope.dateTo === today &&
+        scope.status === 'Pagado' && (chip.dataset.paid === 'all' ? !scope.channel : scope.channel === chip.dataset.paid)
+      : scope.dateField === 'activity' && scope.dateFrom === dateForRange(chip.dataset.range).from &&
+        scope.dateTo === dateForRange(chip.dataset.range).to;
+    chip.setAttribute('aria-pressed', String(selected));
+  }
   for (const id of ['pdf','xlsx','copylist']) $(id).disabled = !filtered.length || exporting;
   $('count').textContent = filtered.length + ' de ' + list.length + ' registros';
   $('viewcards').classList.toggle('selected', view === 'cards');
@@ -373,8 +388,38 @@ $('copylist').onclick = async () => {
   }
 };
 $('closecopy').onclick = () => $('copydialog').close();
-for (const id of ['search','status','channel']) $(id).addEventListener('input', () => { page = 0; render(); });
-$('clear').onclick = () => { for (const id of ['search','status','channel']) $(id).value = ''; page = 0; message(''); render(); };
+function dateForRange(range) {
+  const today = dateKey(new Date());
+  if (range === 'month') return { from: today.slice(0, 8) + '01', to: today };
+  if (range === '7days') {
+    const start = new Date(today + 'T12:00:00Z');
+    start.setUTCDate(start.getUTCDate() - 6);
+    return { from: dateKey(start), to: today };
+  }
+  return { from: today, to: today };
+}
+for (const button of document.querySelectorAll('[data-range]')) button.onclick = () => {
+  const range = dateForRange(button.dataset.range);
+  $('datefield').value = 'activity'; $('datefrom').value = range.from; $('dateto').value = range.to;
+  page = 0; render();
+};
+for (const button of document.querySelectorAll('[data-paid]')) button.onclick = () => {
+  const today = dateKey(new Date());
+  active = 'all'; $('search').value = ''; $('status').value = 'Pagado';
+  $('channel').value = button.dataset.paid === 'all' ? '' : button.dataset.paid;
+  $('datefield').value = 'payment'; $('datefrom').value = today; $('dateto').value = today;
+  view = 'cards'; page = 0; expanded.clear(); render();
+  $('listpanel').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+};
+$('cleardates').onclick = () => {
+  $('datefield').value = 'activity'; $('datefrom').value = ''; $('dateto').value = '';
+  page = 0; render();
+};
+for (const id of ['search','status','channel','datefield','datefrom','dateto']) $(id).addEventListener('input', () => { page = 0; render(); });
+$('clear').onclick = () => {
+  for (const id of ['search','status','channel','datefrom','dateto']) $(id).value = '';
+  $('datefield').value = 'activity'; page = 0; message(''); render();
+};
 $('refresh').onclick = () => load(true);
 $('prev').onclick = () => { if (page > 0) { page--; render(); } };
 $('next').onclick = () => { page++; render(); };

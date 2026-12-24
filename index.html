@@ -64,6 +64,24 @@
           <label><span>Forma de pago</span><select id="channel"><option value="">Todas</option><option value="transferencia">Transferencia</option><option value="efectivo">Efectivo</option></select></label>
           <button id="clear" class="quiet" type="button">Limpiar filtros</button>
         </div>
+        <div class="datepanel" aria-label="Filtros de fecha">
+          <div class="datepanelhead"><div><strong>Filtrar por fecha</strong><small>Elige cuándo se registró o se modificó el pago.</small></div><button id="cleardates" class="quiet" type="button">Quitar fechas</button></div>
+          <div class="datecontrols">
+            <label>Fecha de referencia<select id="datefield"><option value="activity">Alta o último cambio</option><option value="payment">Pago marcado como Pagado</option></select></label>
+            <label>Desde<input id="datefrom" type="date"></label>
+            <label>Hasta<input id="dateto" type="date"></label>
+          </div>
+          <div class="datequick" aria-label="Atajos de fecha">
+            <button class="datechip" type="button" data-range="today">Hoy</button>
+            <button class="datechip" type="button" data-range="7days">Últimos 7 días</button>
+            <button class="datechip" type="button" data-range="month">Este mes</button>
+            <span class="datequickdivider" aria-hidden="true"></span>
+            <button class="datechip paidshortcut" type="button" data-paid="all">Pagados hoy</button>
+            <button class="datechip paidshortcut" type="button" data-paid="transferencia">Transferencias hoy</button>
+            <button class="datechip paidshortcut" type="button" data-paid="efectivo">Efectivo hoy</button>
+          </div>
+          <p class="datehint">La fecha de pago empieza a guardarse cuando se marca Pagado. Los pagos anteriores a esta función no tienen una fecha de pago confiable.</p>
+        </div>
         <div class="exportbar">
           <div class="exportintro"><strong>Compartir lista filtrada</strong><small>Se incluyen todos los resultados, aunque estén en otra página.</small></div>
           <label>Contenido<select id="exportdetail"><option value="names">Solo nombres</option><option value="full">Datos completos</option></select></label>
