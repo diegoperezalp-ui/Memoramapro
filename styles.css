@@ -47,6 +47,15 @@ dialog .actions{position:sticky;bottom:0;background:#fff;z-index:2;padding:12px 
 .queuetext strong{font-size:15px;line-height:1.3}.queuetext small,.exportintro small{font-size:12px;color:var(--muted);margin-top:3px}
 .queue b{font-size:23px;letter-spacing:-.05em;color:#365964}
 .queue:hover,.queue[aria-pressed=true]{border-color:#67a99e;background:#f0f8f5}.queue[aria-pressed=true]{box-shadow:inset 0 0 0 1px #67a99e}
+.history{background:#fff;border:1px solid var(--line);border-radius:17px;padding:clamp(15px,2vw,23px);margin:0 0 18px;box-shadow:var(--shadow)}
+.historyhead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.historyhead h2{font-size:22px;letter-spacing:-.035em;margin:3px 0}.historyhead p{font-size:13px;color:var(--muted)}
+.historycount{background:#e9f3f0;color:#24645a;border-radius:20px;padding:5px 10px;font-weight:700;font-size:12px;white-space:nowrap}
+.historylist{list-style:none;padding:0;margin:16px 0 0;max-height:390px;overflow:auto}
+.historyitem{display:grid;grid-template-columns:12px minmax(0,1fr);gap:11px;padding:12px 2px;border-top:1px solid #eaf0f0}
+.historymarker{width:9px;height:9px;border-radius:50%;background:#588bb2;margin-top:5px;box-shadow:0 0 0 4px #e7f0f7}.historymarker.created{background:#408b65;box-shadow:0 0 0 4px #e7f4eb}.historymarker.deleted{background:#b25861;box-shadow:0 0 0 4px #fae9eb}
+.historytop{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.historytop strong{font-size:14px;overflow-wrap:anywhere}.historytime{font-size:11px;color:var(--muted);text-align:right;flex:none}
+.historysummary{font-size:13px;color:#31545a;margin-top:3px}.historysection{font-size:11px;color:var(--muted);margin-top:3px}.historydetails{margin:7px 0 0;padding-left:17px;color:#536971;font-size:12px;display:grid;gap:3px}
+.historyempty{margin-top:14px;padding:16px;border:1px dashed var(--line);border-radius:11px;color:var(--muted);font-size:13px}
 #listpanel{scroll-margin-top:82px}
 .exportbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border:1px solid var(--line);border-radius:13px;background:#f8fbfa;padding:12px;margin:0 0 17px}
 .exportintro{flex:1 1 180px}.exportintro strong{font-size:14px}
@@ -54,3 +63,4 @@ dialog .actions{position:sticky;bottom:0;background:#fff;z-index:2;padding:12px 
 .exportbuttons{display:flex;gap:6px;flex-wrap:wrap}.exportbuttons button{min-height:35px;padding:6px 10px;font-size:13px}
 .copybody{padding:20px;display:grid;gap:12px}.copybody p{color:var(--muted)}.copybody textarea{min-height:220px}.copybody button{justify-self:end}
 @media(max-width:760px){.queues{grid-template-columns:1fr;gap:8px;margin-bottom:12px}.queue{padding:11px 13px}.exportbar{gap:9px}.exportbuttons{width:100%}.exportbuttons button{flex:1;min-height:42px}#listpanel{scroll-margin-top:72px}}
+@media(max-width:430px){.historytop{display:grid;gap:2px}.historytime{text-align:left}}

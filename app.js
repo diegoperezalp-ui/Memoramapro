@@ -212,6 +212,33 @@ function renderCards(filtered) {
   $('prev').disabled = page === 0; $('next').disabled = page >= pages - 1;
   $('pageinfo').textContent = 'Página ' + (page + 1) + ' de ' + pages;
 }
+const historyDate = new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium', timeStyle: 'short' });
+function renderHistory() {
+  const list = $('historylist'), changes = (data.recentChanges || []).slice(0, 20);
+  list.replaceChildren();
+  $('historycount').textContent = changes.length + (changes.length === 1 ? ' cambio' : ' cambios');
+  $('historyempty').hidden = changes.length > 0;
+  list.hidden = !changes.length;
+  for (const change of changes) {
+    const item = el('li', undefined, 'historyitem');
+    const marker = el('span', undefined, 'historymarker ' + (change.action || 'updated'));
+    marker.setAttribute('aria-hidden', 'true');
+    const body = el('div', undefined, 'historycontent');
+    const first = el('div', undefined, 'historytop');
+    first.append(el('strong', change.clientName || 'Cliente'), el('time', historyDate.format(new Date(change.at)), 'historytime'));
+    body.append(first, el('p', change.summary || 'Se guardó un cambio', 'historysummary'));
+    if (change.sectionTitle) body.append(el('p', change.sectionTitle, 'historysection'));
+    if (change.details?.length) {
+      const details = el('ul', undefined, 'historydetails');
+      for (const detail of change.details.slice(0, 20)) {
+        const value = detail.from === undefined ? detail.to : detail.from + ' → ' + detail.to;
+        details.append(el('li', detail.label + ': ' + value));
+      }
+      body.append(details);
+    }
+    item.append(marker, body); list.append(item);
+  }
+}
 function render() {
   const nav = $('sections'), select = $('sectionselect'); nav.replaceChildren(); select.replaceChildren();
   for (const s of [{ id: 'all', title: 'Todas las hojas' }, ...data.sections]) {
@@ -223,6 +250,7 @@ function render() {
     const option = el('option', s.title + ' · ' + count); option.value = s.id; select.append(option);
   }
   select.value = active;
+  renderHistory();
   for (const [channel, button, counter] of [['efectivo','queuecash','countcash'], ['transferencia','queuetransfer','counttransfer']]) {
     $(counter).textContent = data.clients.filter(c => c.status === 'Pendiente' && c.channel === channel).length;
     $(button).setAttribute('aria-pressed', String(isQueue(channel)));

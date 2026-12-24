@@ -42,6 +42,11 @@
         <button id="queuecash" class="queue" type="button" aria-pressed="false"><span class="queueicon"><svg class="icon"><use href="#i-clock"/></svg></span><span class="queuetext"><strong>Pendientes del contador</strong><small>Pagos en efectivo</small></span><b id="countcash">0</b></button>
         <button id="queuetransfer" class="queue" type="button" aria-pressed="false"><span class="queueicon"><svg class="icon"><use href="#i-transfer"/></svg></span><span class="queuetext"><strong>Pendientes del despacho</strong><small>Pagos por transferencia</small></span><b id="counttransfer">0</b></button>
       </section>
+      <section class="history" aria-labelledby="historytitle">
+        <div class="historyhead"><div><div class="eyebrow">ACTIVIDAD COMPARTIDA</div><h2 id="historytitle">Cambios recientes</h2><p>Últimas modificaciones guardadas en el registro.</p></div><span id="historycount" class="historycount">0 cambios</span></div>
+        <ol id="historylist" class="historylist"></ol>
+        <p id="historyempty" class="historyempty" hidden>Aún no hay cambios registrados. Las próximas modificaciones aparecerán aquí.</p>
+      </section>
       <section class="panel" id="listpanel">
         <div class="panelhead">
           <div><div class="eyebrow">LISTADO</div><h2 id="listtitle">Clientes</h2><p id="count" class="count"></p></div>
